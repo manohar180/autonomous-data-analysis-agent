@@ -17,6 +17,17 @@ export function usePyodide() {
   const workerRef = useRef<Worker | null>(null);
   const resolversRef = useRef<{ [key: string]: (value: any) => void }>({});
 
+  // Readiness gate: lets callers await the sandbox instead of failing early
+  const readyRef = useRef(false);
+  const readyWaitersRef = useRef<Array<() => void>>([]);
+
+  const waitUntilReady = (): Promise<void> => {
+    if (readyRef.current) return Promise.resolve();
+    return new Promise((resolve) => {
+      readyWaitersRef.current.push(resolve);
+    });
+  };
+
   useEffect(() => {
     // Initialize Web Worker using standard Webpack 5 import.meta.url
     const worker = new Worker(
@@ -32,6 +43,9 @@ export function usePyodide() {
       } else if (type === "ready") {
         setIsReady(true);
         setStatusText("Ready");
+        readyRef.current = true;
+        readyWaitersRef.current.forEach((fn) => fn());
+        readyWaitersRef.current = [];
       } else if (type === "error") {
         setError(err || "An unknown sandbox error occurred");
         setStatusText("Initialization failed");
@@ -47,6 +61,13 @@ export function usePyodide() {
         if (resolve) {
           resolve(payload);
           delete resolversRef.current["run_code"];
+        }
+      } else if (type === "sqlite_parsed") {
+        setStatusText("Ready");
+        const resolve = resolversRef.current["parse_sqlite"];
+        if (resolve) {
+          resolve(payload);
+          delete resolversRef.current["parse_sqlite"];
         }
       }
     };
@@ -70,6 +91,21 @@ export function usePyodide() {
     });
   };
 
+  const parseSQLite = async (
+    bytes: Uint8Array
+  ): Promise<{ records?: any[]; tableName?: string; tables?: string[]; error?: string }> => {
+    // Wait for the WASM runtime to finish booting rather than failing early
+    await waitUntilReady();
+    return new Promise((resolve, reject) => {
+      if (!workerRef.current) {
+        reject(new Error("Worker sandbox is not initialized."));
+        return;
+      }
+      resolversRef.current["parse_sqlite"] = resolve;
+      workerRef.current.postMessage({ type: "parse_sqlite", payload: bytes });
+    });
+  };
+
   const runPythonCode = (code: string): Promise<PyodideResult> => {
     return new Promise((resolve, reject) => {
       if (!workerRef.current) {
@@ -87,5 +123,6 @@ export function usePyodide() {
     error,
     loadDataset,
     runPythonCode,
+    parseSQLite,
   };
 }

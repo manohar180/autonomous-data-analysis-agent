@@ -34,6 +34,7 @@ interface ChatMessage {
   stderr?: string;
   traceback?: string | null;
   chart?: string | null;
+  chartCaption?: string;
   limitations?: string;
   followUpQuestions?: string[];
   healingAttempts?: number;
@@ -58,7 +59,7 @@ export default function Home() {
   const [expandedColumn, setExpandedColumn] = useState<string | null>(null);
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
 
-  const { isReady: sandboxReady, statusText: sandboxStatus, error: sandboxError, loadDataset, runPythonCode } = usePyodide();
+  const { isReady: sandboxReady, statusText: sandboxStatus, error: sandboxError, loadDataset, runPythonCode, parseSQLite } = usePyodide();
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll chats
@@ -127,7 +128,7 @@ export default function Home() {
       }
 
       const payload = await response.json();
-      const { python_code, narrative, limitations, follow_up_questions } = payload;
+      const { python_code, narrative, limitations, chart_caption, follow_up_questions } = payload;
 
       // Step B: Pass code to Pyodide worker
       setActiveStage(`Running in Browser Sandbox...`);
@@ -175,6 +176,7 @@ export default function Home() {
         stderr: sandboxResult.stderr,
         traceback: null,
         chart: sandboxResult.chart,
+        chartCaption: chart_caption,
         limitations,
         followUpQuestions: follow_up_questions,
         healingAttempts: retryCount,
@@ -249,25 +251,38 @@ export default function Home() {
   return (
     <main className="flex flex-col min-h-screen">
       {/* Navbar */}
-      <header className="border-b border-slate-900 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 text-slate-950 font-bold">
-            <Cpu className="w-5 h-5" />
+      <header className="glass border-b border-white/[0.06] sticky top-0 z-40 px-6 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-3 animate-fade-in">
+          <div className="relative">
+            <div className="absolute inset-0 rounded-xl bg-teal-400/40 blur-md animate-glow-pulse" />
+            <div className="relative p-2 rounded-xl bg-gradient-to-tr from-teal-500 via-emerald-400 to-cyan-400 text-slate-950 shadow-glow">
+              <Cpu className="w-5 h-5" />
+            </div>
           </div>
           <div>
-            <h1 className="text-sm font-semibold tracking-wide text-slate-100 flex items-center gap-1.5">
-              ANTIGRAVITY <span className="text-teal-400 font-normal">Data Agent</span>
+            <h1 className="text-sm font-display font-bold tracking-wide flex items-center gap-1.5">
+              <span className="text-gradient">ANTIGRAVITY</span>
+              <span className="text-slate-400 font-normal">Data Agent</span>
             </h1>
-            <p className="text-[10px] text-slate-400 font-mono tracking-wider uppercase">
+            <p className="text-[10px] text-slate-500 font-mono tracking-[0.2em] uppercase">
               Isolated WebWorker Sandbox
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           {/* Sandbox Status Badge */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs">
-            <span className={`w-2 h-2 rounded-full ${sandboxReady ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`}></span>
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full glass text-xs hover-lift">
+            <span className="relative flex h-2 w-2">
+              {sandboxReady && (
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+              )}
+              <span
+                className={`relative inline-flex rounded-full h-2 w-2 ${
+                  sandboxReady ? "bg-emerald-400" : "bg-amber-400 animate-blink"
+                }`}
+              />
+            </span>
             <span className="font-mono text-slate-300 text-[10px]">
               {sandboxReady ? "Pyodide WASM Warm" : sandboxStatus}
             </span>
@@ -276,7 +291,7 @@ export default function Home() {
           {step === "dashboard" && (
             <button
               onClick={resetProject}
-              className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-lg glass hover:border-teal-500/30 text-slate-300 hover:text-teal-300 text-xs font-semibold flex items-center gap-1.5 hover-lift"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Reset
             </button>
@@ -287,49 +302,81 @@ export default function Home() {
       {/* Main Container */}
       <div className="flex-1 flex flex-col items-center justify-center p-6 max-w-[1400px] w-full mx-auto">
         {step === "upload" ? (
-          <div className="w-full flex flex-col items-center justify-center space-y-8 py-10">
-            <div className="text-center space-y-3 max-w-xl">
-              <h2 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-teal-200 via-slate-100 to-teal-100">
-                Autonomous Data Analysis Agent
-              </h2>
-              <p className="text-slate-400 text-sm">
-                Drop your datasets below. The agent profiles structure locally, spins up a client-side WebAssembly Python compiler, and outputs insights with visualizations.
+          <div className="w-full flex flex-col items-center justify-center space-y-9 py-10">
+            <div className="text-center space-y-4 max-w-2xl animate-fade-up">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass text-[11px] font-mono text-teal-300/90 mb-1 animate-float-slow">
+                <Sparkles className="w-3.5 h-3.5" />
+                Drop a CSV. Ask a question. Get the full analysis.
+              </div>
+              <div className="relative">
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-48 w-[34rem] max-w-full rounded-full bg-teal-400/20 blur-[80px] -z-10" />
+                <h2 className="relative text-5xl md:text-6xl font-display font-bold tracking-tight leading-[1.05]">
+                  <span className="text-gradient drop-shadow-[0_0_30px_rgba(45,212,191,0.25)]">Autonomous</span>
+                  <br />
+                  <span className="text-slate-100">Data Analysis Agent</span>
+                </h2>
+              </div>
+              <p className="text-slate-400 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
+                Drop your dataset below. The agent profiles it locally, spins up a client-side
+                WebAssembly Python runtime, writes and self-heals its own code, and returns
+                insights with visualizations — no SQL or Python required.
               </p>
+
+              {/* Feature pills */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2 stagger">
+                {[
+                  { icon: Database, label: "CSV · Excel · JSON · SQLite" },
+                  { icon: Cpu, label: "In-browser Python sandbox" },
+                  { icon: RefreshCw, label: "Self-healing code loop" },
+                  { icon: TrendingUp, label: "Auto visualizations" },
+                ].map((f) => (
+                  <span
+                    key={f.label}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-[11px] text-slate-300 hover-lift hover:text-teal-300 hover:border-teal-500/30"
+                  >
+                    <f.icon className="w-3.5 h-3.5 text-teal-400" />
+                    {f.label}
+                  </span>
+                ))}
+              </div>
             </div>
-            <FileUploader onProfileLoaded={handleProfileLoaded} />
+            <div className="w-full animate-scale-in" style={{ animationDelay: "0.15s" }}>
+              <FileUploader
+                onProfileLoaded={handleProfileLoaded}
+                sandboxReady={sandboxReady}
+                sqliteParser={parseSQLite}
+              />
+            </div>
           </div>
         ) : (
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-1">
             {/* Sidebar Data Profile Panel */}
-            <aside className="lg:col-span-3 border border-slate-900 bg-slate-950/40 rounded-2xl p-5 backdrop-blur-md flex flex-col space-y-5 h-[calc(100vh-140px)] overflow-y-auto">
-              <div className="flex items-center gap-2 border-b border-slate-900 pb-3">
+            <aside className="lg:col-span-3 glass rounded-2xl p-5 flex flex-col space-y-5 h-[calc(100vh-140px)] overflow-y-auto animate-fade-up">
+              <div className="flex items-center gap-2 border-b border-white/[0.06] pb-3">
                 <Database className="w-4 h-4 text-teal-400" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="text-xs font-display font-semibold uppercase tracking-wider text-slate-300">
                   Dataset Schema
                 </h3>
               </div>
 
               {profile && (
                 <div className="space-y-4">
-                  <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-850 space-y-2 text-xs">
-                    <div className="flex justify-between text-slate-400">
-                      <span>Records</span>
-                      <span className="font-mono font-semibold text-slate-200">
-                        {profile.rowCount.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-slate-400">
-                      <span>Dimensions</span>
-                      <span className="font-mono font-semibold text-slate-200">
-                        {profile.columnCount} columns
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-slate-400">
-                      <span>Filesize</span>
-                      <span className="font-mono font-semibold text-slate-200">
-                        {(profile.fileSize / 1024).toFixed(1)} KB
-                      </span>
-                    </div>
+                  <div className="grid grid-cols-3 gap-2 stagger">
+                    {[
+                      { label: "Records", value: profile.rowCount.toLocaleString() },
+                      { label: "Columns", value: String(profile.columnCount) },
+                      { label: "Size", value: `${(profile.fileSize / 1024).toFixed(0)}KB` },
+                    ].map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="p-2.5 rounded-xl glass text-center hover-lift hover:border-teal-500/30"
+                      >
+                        <div className="font-mono font-bold text-sm text-teal-300">{stat.value}</div>
+                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mt-0.5">
+                          {stat.label}
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   <div className="space-y-2">
@@ -342,7 +389,9 @@ export default function Home() {
                         return (
                           <div
                             key={col.name}
-                            className="rounded-xl border border-slate-900 bg-slate-950/20 hover:border-slate-800 transition-colors overflow-hidden"
+                            className={`rounded-xl glass overflow-hidden transition-all duration-300 ${
+                              isExpanded ? "border-teal-500/30 shadow-glow" : "hover:border-teal-500/20"
+                            }`}
                           >
                             <button
                               onClick={() => setExpandedColumn(isExpanded ? null : col.name)}
@@ -353,13 +402,24 @@ export default function Home() {
                                   {col.name}
                                 </span>
                               </div>
-                              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-teal-400 uppercase font-semibold">
-                                {col.type}
-                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {col.anomalyCount !== undefined && col.anomalyCount > 0 && (
+                                  <span
+                                    className="flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-semibold"
+                                    title={`${col.anomalyCount} outlier value(s) detected (IQR method)`}
+                                  >
+                                    <AlertTriangle className="w-2.5 h-2.5" />
+                                    {col.anomalyCount}
+                                  </span>
+                                )}
+                                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-teal-400 uppercase font-semibold">
+                                  {col.type}
+                                </span>
+                              </div>
                             </button>
 
                             {isExpanded && (
-                              <div className="px-3.5 pb-3.5 pt-1.5 border-t border-slate-900 space-y-3.5 text-xs text-slate-400 bg-slate-950/40">
+                              <div className="px-3.5 pb-3.5 pt-1.5 border-t border-white/[0.06] space-y-3.5 text-xs text-slate-400 bg-slate-950/30 animate-fade-in">
                                 <div className="grid grid-cols-2 gap-2 text-[10px]">
                                   <div>
                                     <span className="block text-slate-500">Null Rate</span>
@@ -387,6 +447,21 @@ export default function Home() {
                                           {col.min} - {col.max}
                                         </span>
                                       </div>
+                                      {col.anomalyCount !== undefined && (
+                                        <div className="col-span-2">
+                                          <span className="block text-slate-500">Anomalies (IQR)</span>
+                                          <span
+                                            className={`font-mono ${
+                                              col.anomalyCount > 0 ? "text-amber-400" : "text-slate-300"
+                                            }`}
+                                          >
+                                            {col.anomalyCount} outliers
+                                            {col.anomalyCount > 0 && col.anomalyRate !== undefined
+                                              ? ` (${(col.anomalyRate * 100).toFixed(1)}%)`
+                                              : ""}
+                                          </span>
+                                        </div>
+                                      )}
                                     </>
                                   )}
                                 </div>
@@ -433,41 +508,44 @@ export default function Home() {
             </aside>
 
             {/* Chat Workspace Area */}
-            <section className="lg:col-span-9 flex flex-col h-[calc(100vh-140px)] border border-slate-900 bg-slate-950/20 rounded-2xl overflow-hidden backdrop-blur-md">
+            <section className="lg:col-span-9 min-w-0 flex flex-col h-[calc(100vh-140px)] glass rounded-2xl overflow-hidden animate-fade-up" style={{ animationDelay: "0.08s" }}>
               {/* Chat Stream */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-6">
                 {messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-20 px-4">
-                    <div className="p-4 rounded-3xl bg-slate-900/50 border border-slate-850 text-teal-400">
-                      <Layers className="w-8 h-8 animate-pulse" />
+                    <div className="relative animate-float">
+                      <div className="absolute inset-0 rounded-3xl bg-teal-400/30 blur-xl animate-glow-pulse" />
+                      <div className="relative p-5 rounded-3xl glass-strong text-teal-300">
+                        <Layers className="w-9 h-9" />
+                      </div>
                     </div>
-                    <div className="space-y-2 max-w-md">
-                      <h4 className="text-slate-200 font-semibold text-lg">
+                    <div className="space-y-2 max-w-md animate-fade-up">
+                      <h4 className="text-slate-100 font-display font-semibold text-xl">
                         Ready for analysis
                       </h4>
-                      <p className="text-slate-400 text-sm">
-                        Type an instruction in the chat below. The agent will formulate queries, execute computations inside the Sandbox, and render outputs.
+                      <p className="text-slate-400 text-sm leading-relaxed">
+                        Type an instruction below. The agent formulates queries, executes computations inside the sandbox, and renders insights with visualizations.
                       </p>
                     </div>
 
                     {/* Pre-canned Suggestions */}
                     {profile && (
-                      <div className="flex flex-col gap-2 max-w-lg w-full">
-                        <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+                      <div className="flex flex-col gap-2.5 max-w-lg w-full">
+                        <span className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.2em] block">
                           Suggested Analytical Queries
                         </span>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 stagger">
                           <button
                             onClick={() => handleSend("Provide a descriptive statistical summary of the main features in the dataset")}
-                            className="p-3 text-left rounded-xl bg-slate-900 border border-slate-850 hover:border-teal-500/30 text-teal-400/90 hover:bg-slate-850 text-xs transition-colors"
+                            className="group p-3.5 text-left rounded-xl glass hover:border-teal-500/40 text-slate-200 hover:text-teal-300 text-xs hover-lift hover:shadow-glow"
                           >
-                            📈 Basic statistics summary
+                            <span className="text-base mr-1.5 inline-block group-hover:scale-110 transition-transform">📈</span> Basic statistics summary
                           </button>
                           <button
                             onClick={() => handleSend(`Show the correlation matrix of numerical values if any, otherwise list count frequencies`)}
-                            className="p-3 text-left rounded-xl bg-slate-900 border border-slate-850 hover:border-teal-500/30 text-teal-400/90 hover:bg-slate-850 text-xs transition-colors"
+                            className="group p-3.5 text-left rounded-xl glass hover:border-teal-500/40 text-slate-200 hover:text-teal-300 text-xs hover-lift hover:shadow-glow"
                           >
-                            🔗 Matrix correlation map
+                            <span className="text-base mr-1.5 inline-block group-hover:scale-110 transition-transform">🔗</span> Matrix correlation map
                           </button>
                           {profile.columns.some((c) => c.type === "numeric") && (
                             <button
@@ -475,9 +553,9 @@ export default function Home() {
                                 const numCol = profile.columns.find((c) => c.type === "numeric")?.name;
                                 handleSend(`Plot a distribution histogram of the column '${numCol}'`);
                               }}
-                              className="p-3 text-left rounded-xl bg-slate-900 border border-slate-850 hover:border-teal-500/30 text-teal-400/90 hover:bg-slate-850 text-xs transition-colors"
+                              className="group p-3.5 text-left rounded-xl glass hover:border-teal-500/40 text-slate-200 hover:text-teal-300 text-xs hover-lift hover:shadow-glow"
                             >
-                              📊 Distribution Histogram plot
+                              <span className="text-base mr-1.5 inline-block group-hover:scale-110 transition-transform">📊</span> Distribution Histogram plot
                             </button>
                           )}
                           {profile.columns.some((c) => c.type === "categorical") && (
@@ -486,9 +564,9 @@ export default function Home() {
                                 const catCol = profile.columns.find((c) => c.type === "categorical")?.name;
                                 handleSend(`Draw a clean horizontal bar chart showing frequency counts for '${catCol}'`);
                               }}
-                              className="p-3 text-left rounded-xl bg-slate-900 border border-slate-850 hover:border-teal-500/30 text-teal-400/90 hover:bg-slate-850 text-xs transition-colors"
+                              className="group p-3.5 text-left rounded-xl glass hover:border-teal-500/40 text-slate-200 hover:text-teal-300 text-xs hover-lift hover:shadow-glow"
                             >
-                              📉 Categorical value charts
+                              <span className="text-base mr-1.5 inline-block group-hover:scale-110 transition-transform">📉</span> Categorical value charts
                             </button>
                           )}
                         </div>
@@ -500,8 +578,8 @@ export default function Home() {
                     {messages.map((msg) => {
                       if (msg.role === "user") {
                         return (
-                          <div key={msg.id} className="flex justify-end">
-                            <div className="max-w-[70%] bg-teal-500/10 border border-teal-500/25 px-4.5 py-3 rounded-2xl rounded-tr-none text-slate-100 text-sm">
+                          <div key={msg.id} className="flex justify-end animate-fade-up">
+                            <div className="max-w-[70%] bg-gradient-to-br from-teal-500/20 to-cyan-500/10 border border-teal-500/30 px-4.5 py-3 rounded-2xl rounded-tr-md text-slate-100 text-sm shadow-glow">
                               {msg.content}
                             </div>
                           </div>
@@ -509,12 +587,13 @@ export default function Home() {
                       }
 
                       return (
-                        <div key={msg.id} className="space-y-4">
+                        <div key={msg.id} className="space-y-4 animate-fade-up">
                           {/* Narrative output */}
                           <AnalysisResult
                             narrative={msg.content}
                             limitations={msg.limitations}
                             chart={msg.chart}
+                            chartCaption={msg.chartCaption}
                             followUpQuestions={msg.followUpQuestions}
                             onFollowUpClick={handleSend}
                           />
@@ -536,9 +615,17 @@ export default function Home() {
 
                     {/* Granular process state indicators */}
                     {activeStage && (
-                      <div className="flex items-center gap-3 bg-slate-900/30 border border-slate-900 rounded-xl p-4 animate-pulse">
-                        <RefreshCw className="w-4 h-4 text-teal-400 animate-spin" />
-                        <span className="text-xs text-slate-300 font-medium font-mono">{activeStage}</span>
+                      <div className="relative flex items-center gap-3 glass rounded-xl p-4 overflow-hidden animate-scale-in">
+                        <div className="absolute inset-0 shimmer-bg animate-shimmer opacity-50" />
+                        <span className="relative flex h-4 w-4 items-center justify-center">
+                          <RefreshCw className="w-4 h-4 text-teal-400 animate-spin" />
+                        </span>
+                        <span className="relative text-xs text-slate-200 font-medium font-mono">{activeStage}</span>
+                        <span className="relative ml-auto flex gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-blink" style={{ animationDelay: "0s" }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-blink" style={{ animationDelay: "0.2s" }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-blink" style={{ animationDelay: "0.4s" }} />
+                        </span>
                       </div>
                     )}
                   </div>
@@ -555,14 +642,15 @@ export default function Home() {
               )}
 
               {/* Chat Input Console */}
-              <div className="p-4 border-t border-slate-900 bg-slate-950/50">
+              <div className="p-4 border-t border-white/[0.06] bg-slate-950/40">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     handleSend();
                   }}
-                  className="relative flex items-center bg-slate-900 border border-slate-800 rounded-2xl focus-within:border-teal-500/50 focus-within:ring-2 focus-within:ring-teal-500/5 transition-all p-1.5"
+                  className="relative flex items-center glass-strong rounded-2xl focus-within:border-teal-500/50 focus-within:shadow-glow transition-all p-1.5"
                 >
+                  <Sparkles className="w-4 h-4 text-teal-400/70 ml-3 shrink-0" />
                   <input
                     type="text"
                     value={query}
@@ -573,14 +661,14 @@ export default function Home() {
                         : "Waiting for WASM sandbox initialization..."
                     }
                     disabled={isAnalyzing || !sandboxReady}
-                    className="flex-1 bg-transparent px-4 py-2.5 text-sm outline-none text-slate-200 disabled:opacity-50"
+                    className="flex-1 bg-transparent px-3 py-2.5 text-sm outline-none text-slate-200 placeholder:text-slate-500 disabled:opacity-50"
                   />
                   <button
                     type="submit"
                     disabled={isAnalyzing || !query.trim() || !sandboxReady}
-                    className="p-3.5 rounded-xl bg-teal-500 text-slate-950 hover:bg-teal-400 disabled:opacity-40 disabled:hover:bg-teal-500 transition-colors shrink-0"
+                    className="group relative p-3.5 rounded-xl bg-gradient-to-tr from-teal-500 to-cyan-400 text-slate-950 hover:shadow-glow-lg disabled:opacity-40 disabled:shadow-none transition-all shrink-0 active:scale-95"
                   >
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </form>
               </div>

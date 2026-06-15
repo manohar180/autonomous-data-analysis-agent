@@ -12,13 +12,18 @@ async function initPyodide() {
       indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.1/full/",
     });
 
-    postMessage({ type: "status", payload: "Loading Python core packages (pandas, numpy, matplotlib)..." });
-    await pyodideInstance.loadPackage(["pandas", "numpy", "matplotlib"]);
+    postMessage({ type: "status", payload: "Loading Python core packages (pandas, numpy, matplotlib, sqlite3)..." });
+    await pyodideInstance.loadPackage(["pandas", "numpy", "matplotlib", "sqlite3"]);
 
-    // Configure Matplotlib and initialize standard data libraries
+    // Configure Matplotlib for headless rendering and initialize standard data libraries.
+    // CRITICAL: a Web Worker has no DOM, so matplotlib's default Pyodide GUI backend
+    // (which does `from js import ImageData, document`) fails. Force the Agg backend
+    // via env var BEFORE import, then force=True, so plt.figure() never tries the GUI backend.
     pyodideInstance.runPython(`
+import os
+os.environ["MPLBACKEND"] = "AGG"
 import matplotlib
-matplotlib.use('Agg')
+matplotlib.use("AGG", force=True)
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
@@ -63,6 +68,57 @@ df.columns = df.columns.str.strip().str.lower()
     }
   } 
   
+  else if (type === "parse_sqlite") {
+    if (!pyodideInstance) {
+      postMessage({ type: "error", error: "Pyodide is not initialized." });
+      return;
+    }
+    try {
+      postMessage({ type: "status", payload: "Opening SQLite database & inspecting tables..." });
+
+      // Write the uploaded .db file bytes into Pyodide's virtual filesystem
+      pyodideInstance.FS.writeFile("/tmp/upload.db", new Uint8Array(payload));
+
+      const resultJson = pyodideInstance.runPython(`
+import sqlite3
+import pandas as pd
+import json
+
+conn = sqlite3.connect('/tmp/upload.db')
+cur = conn.cursor()
+tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+
+if not tables:
+    result = json.dumps({"error": "No tables found in the SQLite database."})
+else:
+    # Pick the table with the most rows as the primary dataset
+    best, best_count = tables[0], -1
+    for t in tables:
+        try:
+            c = cur.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]
+        except Exception:
+            c = 0
+        if c > best_count:
+            best, best_count = t, c
+
+    df = pd.read_sql_query(f'SELECT * FROM "{best}"', conn)
+    result = json.dumps({
+        "records": json.loads(df.to_json(orient='records')),
+        "tableName": best,
+        "tables": tables,
+    })
+
+conn.close()
+result
+      `);
+
+      const response = JSON.parse(resultJson);
+      postMessage({ type: "sqlite_parsed", payload: response });
+    } catch (error: any) {
+      postMessage({ type: "sqlite_parsed", payload: { error: `SQLite parsing error: ${error.message}` } });
+    }
+  }
+
   else if (type === "run_code") {
     if (!pyodideInstance) {
       postMessage({ type: "error", error: "Pyodide is not initialized." });
@@ -81,6 +137,11 @@ import io
 import os
 import traceback
 import base64
+import matplotlib
+
+# Re-assert the headless backend before every run (defends against any reset
+# from user code such as plt.style.use or a prior failed execution).
+matplotlib.use("AGG", force=True)
 import matplotlib.pyplot as plt
 
 # Close previous plots to clean canvas

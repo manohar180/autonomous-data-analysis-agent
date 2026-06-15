@@ -8,6 +8,10 @@ export interface ColumnProfile {
   min?: number | string;
   max?: number | string;
   mean?: number;
+  // Anomaly detection (numeric columns only): IQR-based outlier flagging
+  anomalyCount?: number;
+  anomalyRate?: number;
+  anomalyBounds?: { lower: number; upper: number };
 }
 
 export interface DataProfile {
@@ -77,12 +81,14 @@ export function profileData(fileName: string, fileSize: number, data: any[]): Da
     let numericSum = 0;
     let minVal: number | undefined;
     let maxVal: number | undefined;
+    const numericValues: number[] = [];
 
     nonNullValues.forEach((v) => {
       const num = Number(v);
       if (!isNaN(num) && typeof v !== "boolean") {
         numericCount++;
         numericSum += num;
+        numericValues.push(num);
         if (minVal === undefined || num < minVal) minVal = num;
         if (maxVal === undefined || num > maxVal) maxVal = num;
       }
@@ -138,7 +144,30 @@ export function profileData(fileName: string, fileSize: number, data: any[]): Da
       profile.min = minVal;
       profile.max = maxVal;
       profile.mean =
-        nonNullValues.length > 0 ? numericSum / nonNullValues.length : 0;
+        numericValues.length > 0 ? numericSum / numericValues.length : 0;
+
+      // IQR-based anomaly detection: flag values outside [Q1 - 1.5*IQR, Q3 + 1.5*IQR]
+      if (numericValues.length >= 4) {
+        const sorted = [...numericValues].sort((a, b) => a - b);
+        const quantile = (q: number) => {
+          const pos = (sorted.length - 1) * q;
+          const base = Math.floor(pos);
+          const rest = pos - base;
+          return sorted[base + 1] !== undefined
+            ? sorted[base] + rest * (sorted[base + 1] - sorted[base])
+            : sorted[base];
+        };
+        const q1 = quantile(0.25);
+        const q3 = quantile(0.75);
+        const iqr = q3 - q1;
+        const lower = q1 - 1.5 * iqr;
+        const upper = q3 + 1.5 * iqr;
+        const anomalyCount = sorted.filter((v) => v < lower || v > upper).length;
+
+        profile.anomalyCount = anomalyCount;
+        profile.anomalyRate = anomalyCount / sorted.length;
+        profile.anomalyBounds = { lower, upper };
+      }
     } else if (nonNullValues.length > 0) {
       const sortedStrings = nonNullValues.map((v) => String(v)).sort();
       profile.min = sortedStrings[0];

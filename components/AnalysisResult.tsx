@@ -5,6 +5,7 @@ interface AnalysisResultProps {
   narrative: string;
   limitations?: string;
   chart?: string | null;
+  chartCaption?: string;
   followUpQuestions?: string[];
   onFollowUpClick: (question: string) => void;
 }
@@ -13,6 +14,7 @@ export default function AnalysisResult({
   narrative,
   limitations,
   chart,
+  chartCaption,
   followUpQuestions,
   onFollowUpClick,
 }: AnalysisResultProps) {
@@ -66,20 +68,21 @@ export default function AnalysisResult({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mt-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mt-6 min-w-0">
       {/* Narrative & Text Analysis */}
-      <div className={`${chart ? "lg:col-span-7" : "lg:col-span-12"} flex flex-col space-y-6`}>
-        <div className="rounded-2xl border border-slate-800/80 bg-slate-900/40 p-6 backdrop-blur-md">
-          <h3 className="text-teal-400 font-semibold text-base mb-4 flex items-center gap-2">
-            Analysis Insights
+      <div className={`${chart ? "lg:col-span-7" : "lg:col-span-12"} min-w-0 flex flex-col space-y-6`}>
+        <div className="glass rounded-2xl p-6 animate-fade-up">
+          <h3 className="text-base mb-4 flex items-center gap-2 font-display font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-400 shadow-glow" />
+            <span className="text-gradient">Analysis Insights</span>
           </h3>
-          <div className="prose prose-invert max-w-none">
+          <div className="prose prose-invert max-w-none break-words">
             {renderMarkdown(narrative)}
           </div>
         </div>
 
         {limitations && (
-          <div className="rounded-2xl border border-amber-500/15 bg-amber-950/10 p-5 backdrop-blur-md">
+          <div className="rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5 backdrop-blur-md animate-fade-up" style={{ animationDelay: "0.08s" }}>
             <h4 className="text-amber-400 font-semibold text-sm mb-2.5 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4" /> Data Assumptions & Limitations
             </h4>
@@ -92,10 +95,17 @@ export default function AnalysisResult({
 
       {/* Visualization Panel */}
       {chart && (
-        <div className="lg:col-span-5 flex flex-col space-y-4">
-          <div className="group relative rounded-2xl border border-slate-800/80 bg-slate-900/40 p-4 backdrop-blur-md overflow-hidden flex flex-col items-center">
-            <div className="w-full flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-400">Generated Visualization</span>
+        <div className="lg:col-span-5 min-w-0 flex flex-col space-y-4">
+          <div className="group relative glass rounded-2xl p-4 overflow-hidden flex flex-col items-center animate-scale-in" style={{ animationDelay: "0.12s" }}>
+            {/* Shine sweep on hover */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+              <div className="absolute top-0 left-0 h-full w-1/3 bg-gradient-to-r from-transparent via-white/[0.07] to-transparent opacity-0 group-hover:opacity-100 group-hover:animate-shine" />
+            </div>
+            <div className="relative w-full flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-glow" />
+                Generated Visualization
+              </span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setIsZoomed(true)}
@@ -125,23 +135,32 @@ export default function AnalysisResult({
                 onClick={() => setIsZoomed(true)}
               />
             </div>
+
+            {/* Plain-English chart caption */}
+            {chartCaption && (
+              <p className="w-full text-xs text-slate-400 leading-relaxed mt-3 px-1 italic border-t border-slate-800/60 pt-3">
+                <span className="text-slate-500 font-semibold not-italic">Figure — </span>
+                {chartCaption}
+              </p>
+            )}
           </div>
         </div>
       )}
 
       {/* Suggested Follow-up Prompts */}
       {followUpQuestions && followUpQuestions.length > 0 && (
-        <div className="col-span-1-12 lg:col-span-12 rounded-2xl border border-slate-800/80 bg-slate-900/20 p-5 mt-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
-            <HelpCircle className="w-4 h-4 text-teal-500/80" /> Explore Further
+        <div className="lg:col-span-12 glass rounded-2xl p-5 mt-2 animate-fade-up" style={{ animationDelay: "0.16s" }}>
+          <h4 className="text-xs font-display font-semibold uppercase tracking-[0.2em] text-slate-300 mb-3 flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-teal-400" /> Explore Further
           </h4>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5 stagger">
             {followUpQuestions.map((q, idx) => (
               <button
                 key={idx}
                 onClick={() => onFollowUpClick(q)}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-teal-400/90 text-xs font-medium hover:bg-slate-800 hover:border-teal-500/30 transition-all text-left max-w-full"
+                className="group px-3.5 py-2 rounded-xl glass text-teal-300/90 text-xs font-medium hover:text-teal-200 hover:border-teal-500/40 hover-lift hover:shadow-glow text-left max-w-full"
               >
+                <span className="text-teal-500/60 group-hover:text-teal-400 mr-1.5">→</span>
                 {q}
               </button>
             ))}
@@ -151,8 +170,8 @@ export default function AnalysisResult({
 
       {/* Lightbox / Zoom Dialog */}
       {isZoomed && chart && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="relative max-w-5xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col items-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-fade-in">
+          <div className="relative max-w-5xl w-full glass-strong rounded-3xl p-6 shadow-glow-lg flex flex-col items-center animate-scale-in">
             <button
               onClick={() => setIsZoomed(false)}
               className="absolute top-4 right-4 p-2 rounded-full bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200 transition-colors"

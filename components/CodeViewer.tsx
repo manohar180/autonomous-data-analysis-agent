@@ -30,22 +30,27 @@ export default function CodeViewer({
   const hasConsoleLogs = !!(stdout?.trim() || stderr?.trim());
 
   return (
-    <div className="w-full rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden backdrop-blur-md">
+    <div className="w-full rounded-2xl glass overflow-hidden animate-fade-up" style={{ animationDelay: "0.1s" }}>
       {/* Header Bar */}
-      <div className="flex items-center justify-between px-4 py-3 bg-slate-950/60 border-b border-slate-800">
+      <div className="flex items-center justify-between px-4 py-3 bg-slate-950/50 border-b border-white/[0.06]">
         <div className="flex items-center gap-2">
+          <span className="flex gap-1.5 mr-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-400/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
+          </span>
           <Terminal className="w-4 h-4 text-teal-400" />
           <span className="text-xs font-semibold text-slate-300 font-mono">Sandbox Console</span>
         </div>
 
         <div className="flex items-center gap-3">
           {healingAttempts > 0 && (
-            <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 text-[10px] font-mono border border-amber-500/20 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 text-[10px] font-mono border border-amber-500/25 flex items-center gap-1 shadow-glow-amber">
               <Sparkles className="w-2.5 h-2.5 animate-pulse" /> Healed ({healingAttempts} {healingAttempts === 1 ? "retry" : "retries"})
             </span>
           )}
           {executionTime !== undefined && (
-            <span className="text-[10px] text-slate-400 font-mono">{executionTime.toFixed(0)}ms</span>
+            <span className="px-2 py-0.5 rounded-md bg-slate-800/60 text-[10px] text-slate-400 font-mono border border-white/5">{executionTime.toFixed(0)}ms</span>
           )}
           <button
             onClick={handleCopy}
