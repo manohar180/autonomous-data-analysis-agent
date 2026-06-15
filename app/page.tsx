@@ -166,19 +166,50 @@ export default function Home() {
         }
       }
 
+      // Step E: Phase-2 narrate — rewrite the findings from the REAL stdout so the
+      // narrative/caption can never contradict the actual chart & numbers. The
+      // provisional phase-1 narrative is used only if this call fails.
+      let finalNarrative = narrative;
+      let finalLimitations = limitations;
+      let finalCaption = chart_caption;
+      let finalFollowUps = follow_up_questions;
+
+      try {
+        setActiveStage("Writing findings from real results...");
+        const narrateRes = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "narrate",
+            query: userQuery,
+            code: python_code,
+            stdout: sandboxResult.stdout,
+          }),
+        });
+        if (narrateRes.ok) {
+          const n = await narrateRes.json();
+          if (n.narrative) finalNarrative = n.narrative;
+          if (n.limitations) finalLimitations = n.limitations;
+          if (typeof n.chart_caption === "string") finalCaption = n.chart_caption;
+          if (Array.isArray(n.follow_up_questions)) finalFollowUps = n.follow_up_questions;
+        }
+      } catch (e) {
+        console.warn("Narrate phase failed, using provisional narrative:", e);
+      }
+
       // Success!
       return {
         id: Math.random().toString(36).substring(7),
         role: "assistant",
-        content: narrative,
+        content: finalNarrative,
         code: python_code,
         stdout: sandboxResult.stdout,
         stderr: sandboxResult.stderr,
         traceback: null,
         chart: sandboxResult.chart,
-        chartCaption: chart_caption,
-        limitations,
-        followUpQuestions: follow_up_questions,
+        chartCaption: finalCaption,
+        limitations: finalLimitations,
+        followUpQuestions: finalFollowUps,
         healingAttempts: retryCount,
         executionTime,
         status: "success",
