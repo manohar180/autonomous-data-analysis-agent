@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { Upload, AlertCircle, RefreshCw } from "lucide-react";
+import { Upload, AlertCircle, RefreshCw, ArrowRight } from "lucide-react";
 import { parseFile, ParsedData } from "@/utils/file_parser";
 import { profileData, DataProfile } from "@/utils/profiler";
 
@@ -95,21 +95,15 @@ export default function FileUploader({ onProfileLoaded, sandboxReady, sqlitePars
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`group border-gradient relative rounded-3xl p-10 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 overflow-hidden glass ${
+        className={`group relative rounded-2xl p-8 md:p-10 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 overflow-hidden border-2 border-dashed ${
           isDragging
-            ? "shadow-glow-lg scale-[1.02]"
-            : "hover:shadow-glow"
+            ? "border-accent bg-accent/5 dark:bg-accent/10 shadow-glow scale-[1.01]"
+            : "border-slate-200 dark:border-slate-700/50 bg-white/50 dark:bg-slate-900/30 hover:border-accent/40 dark:hover:border-accent/30 hover:bg-accent/[0.02] dark:hover:bg-accent/5"
         }`}
       >
-        {/* Dashed inner ring */}
-        <div
-          className={`absolute inset-3 rounded-2xl border-2 border-dashed transition-colors duration-300 pointer-events-none ${
-            isDragging ? "border-teal-400/60" : "border-white/10 group-hover:border-teal-500/25"
-          }`}
-        />
         {/* Drag glow wash */}
         {isDragging && (
-          <div className="absolute inset-0 bg-teal-500/10 animate-fade-in pointer-events-none" />
+          <div className="absolute inset-0 bg-accent/5 animate-fade-in pointer-events-none" />
         )}
 
         <input
@@ -123,25 +117,25 @@ export default function FileUploader({ onProfileLoaded, sandboxReady, sqlitePars
         {loadingStep ? (
           <div className="relative flex flex-col items-center space-y-4 py-2">
             <div className="relative">
-              <div className="absolute inset-0 rounded-full bg-teal-400/30 blur-lg animate-glow-pulse" />
-              <RefreshCw className="relative w-12 h-12 text-teal-400 animate-spin" />
+              <div className="absolute inset-0 rounded-full bg-accent/20 blur-lg animate-glow-pulse" />
+              <RefreshCw className="relative w-10 h-10 text-accent animate-spin" />
             </div>
-            <p className="text-slate-200 text-sm font-medium">{loadingStep}</p>
+            <p className="text-slate-700 dark:text-slate-200 text-sm font-medium">{loadingStep}</p>
           </div>
         ) : (
           <div className="relative flex flex-col items-center text-center space-y-4">
             <div className="relative animate-float">
-              <div className="absolute inset-0 rounded-2xl bg-teal-400/20 blur-lg opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative p-4 rounded-2xl glass-strong text-teal-300 group-hover:scale-105 transition-transform">
-                <Upload className="w-8 h-8" />
+              <div className="absolute inset-0 rounded-2xl bg-accent/15 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+              <div className="relative p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/50 text-accent group-hover:scale-105 group-hover:shadow-glow transition-all duration-300">
+                <Upload className="w-7 h-7" />
               </div>
             </div>
             <div>
-              <p className="text-slate-100 font-display font-semibold text-lg">
-                Drag &amp; drop your dataset here
+              <p className="text-slate-800 dark:text-slate-100 font-display font-semibold text-lg">
+                Drop your dataset here
               </p>
-              <p className="text-slate-400 text-sm mt-1">
-                or <span className="text-teal-300 font-medium">browse</span> to upload
+              <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                or <span className="text-accent font-medium">browse</span> to upload
               </p>
             </div>
 
@@ -150,22 +144,22 @@ export default function FileUploader({ onProfileLoaded, sandboxReady, sqlitePars
               {["CSV", "XLSX", "JSON", "SQLite"].map((t) => (
                 <span
                   key={t}
-                  className="px-2.5 py-1 rounded-lg glass text-[10px] font-mono font-semibold text-slate-300"
+                  className="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/40 text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400"
                 >
                   {t}
                 </span>
               ))}
             </div>
 
-            <div className="px-3 py-1.5 rounded-lg bg-slate-950/60 text-slate-400 border border-white/[0.06] text-xs font-mono">
-              🔒 100% local — nothing leaves your browser
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-500/15 text-xs font-medium">
+              <span>🔒</span> 100% local — nothing leaves your browser
             </div>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="mt-4 p-4 rounded-xl border border-red-500/25 bg-red-950/20 flex items-start gap-3 text-red-300 text-sm animate-fade-up backdrop-blur-md">
+        <div className="mt-4 p-4 rounded-xl border border-red-200 dark:border-red-500/25 bg-red-50 dark:bg-red-950/20 flex items-start gap-3 text-red-700 dark:text-red-300 text-sm animate-fade-up backdrop-blur-md">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             <span className="font-semibold">Error processing file:</span> {error}
